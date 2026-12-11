@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="12" time="27.149" timestamp="2026-12-11T15:44:55.344112-06:00" hostname="DESKTOP-1VI6OU7"><testcase classname="tests.test_api" name="test_normal" time="2.077" /><testcase classname="tests.test_api" name="test_all_customers_inactive" time="2.085" /><testcase classname="tests.test_api" name="test_empty_customer_array" time="2.053" /><testcase classname="tests.test_api" name="test_missing_customer_id" time="2.082"><failure message="assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">customers = [{'firstName': 'Ana', 'lastName': 'Lee', 'email': 'ana@example.test', 'active': True}, {'id': 102, 'firstName': 'Sam',... 'email': 'sam@example.test', ...}, {'id': 103, 'firstName': 'Jo', 'lastName': 'Kim', 'email': 'jo@example.test', ...}]
+
+    def test_missing_customer_id(customers):
+        """
+        TC-004: Verify that required customer IDs are enforced.
+        DEF-001: Customer ID is a required field.
+        """
+    
+        del customers[0]["id"]
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            json=customers,
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests\test_api.py:95: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_invalid_customer_id_data_type" time="2.080"><failure message="assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">customers = [{'id': 'abc', 'firstName': 'Ana', 'lastName': 'Lee', 'email': 'ana@example.test', ...}, {'id': 102, 'firstName': 'Sam... 'email': 'sam@example.test', ...}, {'id': 103, 'firstName': 'Jo', 'lastName': 'Kim', 'email': 'jo@example.test', ...}]
+
+    def test_invalid_customer_id_data_type(customers):
+        """
+        TC-005: Verify that customer IDs must be integers.
+        DEF-002: Customer ID must be an integer.
+        """
+    
+        customers[0]["id"] = "abc"
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            json=customers,
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests\test_api.py:112: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_missing_active_flag" time="2.075"><failure message="assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">customers = [{'id': 101, 'firstName': 'Ana', 'lastName': 'Lee', 'email': 'ana@example.test'}, {'id': 102, 'firstName': 'Sam', 'las... 'email': 'sam@example.test', ...}, {'id': 103, 'firstName': 'Jo', 'lastName': 'Kim', 'email': 'jo@example.test', ...}]
+
+    def test_missing_active_flag(customers):
+        """
+        TC-006: Verify that the active flag is required.
+        DEF-003: Active flag is a required field.
+        """
+    
+        del customers[0]["active"]
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            json=customers,
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests\test_api.py:129: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_duplicate_customer_ids" time="2.045"><failure message="assert 200 == 400&#10; +  where 200 = &lt;Response [200]&gt;.status_code">customers = [{'id': 101, 'firstName': 'Ana', 'lastName': 'Lee', 'email': 'ana@example.test', ...}, {'id': 102, 'firstName': 'Sam',... 'email': 'sam@example.test', ...}, {'id': 101, 'firstName': 'Jo', 'lastName': 'Kim', 'email': 'jo@example.test', ...}]
+
+    def test_duplicate_customer_ids(customers):
+        """
+        TC-007: Verify that duplicate active customer IDs are not allowed.
+        DEF-004: Active customer IDs must be unique.
+        """
+    
+        # Assign the same ID to two active customers.
+        customers[2]["id"] = customers[0]["id"]
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            json=customers,
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 200 == 400
+E        +  where 200 = &lt;Response [200]&gt;.status_code
+
+tests\test_api.py:147: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_malformed_json" time="2.062"><failure message="assert 500 == 400&#10; +  where 500 = &lt;Response [500]&gt;.status_code">def test_malformed_json():
+        """
+        TC-008: Verify that malformed JSON is handled correctly.
+        DEF-005: JSON must be well-formed.
+        """
+    
+        # Intentionally omit the closing square bracket.
+        malformed_json = '[{"id": 101}'
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            data=malformed_json,
+            headers={"Content-Type": "application/json"},
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = &lt;Response [500]&gt;.status_code
+
+tests\test_api.py:166: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_invalid_payload_structure" time="2.053"><failure message="assert 500 == 400&#10; +  where 500 = &lt;Response [500]&gt;.status_code">customers = [{'id': 101, 'firstName': 'Ana', 'lastName': 'Lee', 'email': 'ana@example.test', ...}, {'id': 102, 'firstName': 'Sam',... 'email': 'sam@example.test', ...}, {'id': 103, 'firstName': 'Jo', 'lastName': 'Kim', 'email': 'jo@example.test', ...}]
+
+    def test_invalid_payload_structure(customers):
+        """
+        TC-009: Verify that the API enforces the expected payload structure.
+        DEF-006: Incorrect JSON payload structure.
+        """
+    
+        # Submit a single JSON object instead of an array.
+        invalid_payload = customers[0]
+    
+        response = requests.post(
+            f"{BASE_URL}/customers",
+            json=invalid_payload,
+            timeout=5
+        )
+    
+&gt;       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = &lt;Response [500]&gt;.status_code
+
+tests\test_api.py:184: AssertionError</failure></testcase><testcase classname="tests.test_api" name="test_special_characters" time="2.077" /><testcase classname="tests.test_api" name="test_large_payload" time="2.092" /><testcase classname="tests.test_api" name="test_repeatability" time="4.147" /></testsuite></testsuites>
