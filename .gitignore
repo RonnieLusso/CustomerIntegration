@@ -42,6 +42,7 @@ local.properties
 # Studio-specific #
 # --------------- #
 target/
+.venv/
 .mule/
 .DS_Store
 velocity.log

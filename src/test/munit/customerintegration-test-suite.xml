@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:munit="http://www.mulesoft.org/schema/mule/munit" xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xsi:schemaLocation="
+		http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+		http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+		http://www.mulesoft.org/schema/mule/munit-tools  http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd">
+	<munit:config name="customerintegration-test-suite.xml" />
+	<munit:test name="normal-customer-transformation" doc:id="82b7100c-bda5-45d5-8395-d51c2c40740b" description="Test">
+		<munit:execution >
+			<munit:set-event doc:name="Set Event" doc:id="88d77fd0-9164-4cd6-b00f-e1310796f432">
+				<munit:payload value='#[output application/json&#10;---&#10;[&#10;    {&#10;        id: 101,&#10;        firstName: "Ana",&#10;        lastName: "Lee",&#10;        email: "ana@example.test",&#10;        active: true&#10;    },&#10;    {&#10;        id: 102,&#10;        firstName: "Sam",&#10;        lastName: "Patel",&#10;        email: "sam@example.test",&#10;        active: false&#10;    },&#10;    {&#10;        id: 103,&#10;        firstName: "Jo",&#10;        lastName: "Kim",&#10;        email: "jo@example.test",&#10;        active: true&#10;    }&#10;]]' mediaType="application/json" />
+			</munit:set-event>
+			<flow-ref doc:name="Flow-ref to processCustomersFlow" doc:id="fe0b5ba5-37d7-42bd-9631-2797540ad233" name="processCustomersFlow"/>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="7608e3cc-1e1c-45c5-81d5-08f23fa8b17e" expected='#[[&#10;        {&#10;            customerId: 101,&#10;            fullName: "Ana Lee",&#10;            email: "ana@example.test"&#10;        },&#10;        {&#10;            customerId: 103,&#10;            fullName: "Jo Kim",&#10;            email: "jo@example.test"&#10;        }&#10;    ]]' message="Transformed customer data does not match expected results." actual="#[payload]"/>
+		</munit:validation>
+	</munit:test>
+	<munit:test name="all-customers-inactive" doc:id="3a4a0687-3286-43cb-a6f5-72968bc89adb" description="Test">
+		<munit:execution >
+			<munit:set-event doc:name="Set Event" doc:id="9b607686-46a9-46d0-b50c-046e7461d102">
+				<munit:payload value='#[output application/json&#10;---&#10;[&#10;    {&#10;        id: 101,&#10;        firstName: "Ana",&#10;        lastName: "Lee",&#10;        email: "ana@example.test",&#10;        active: false&#10;    },&#10;    {&#10;        id: 102,&#10;        firstName: "Sam",&#10;        lastName: "Patel",&#10;        email: "sam@example.test",&#10;        active: false&#10;    }&#10;]]' mediaType="application/json" />
+			</munit:set-event>
+			<flow-ref doc:name="Flow-ref to processCustomersFlow" doc:id="c30bb88e-dcd5-4600-aeeb-056f2af577e6" name="processCustomersFlow"/>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="0056a743-2335-4e99-9bca-43a92c46e78c" actual="#[payload]" expected='#[[]]' message="Transformed customer data does not match expected results." />
+		</munit:validation>
+	</munit:test>
+	<munit:test name="empty-customer-array" doc:id="84f505a0-d270-422c-b018-8d40ad801f63" description="Test">
+		<munit:execution >
+			<munit:set-event doc:name="Set Event" doc:id="cd0b85f3-4774-4b42-9082-42c859e77ac7">
+				<munit:payload value="#[output application/json&#10;---&#10;[]]" mediaType="application/json" />
+
+			</munit:set-event>
+			<flow-ref doc:name="Flow-ref to processCustomersFlow" doc:id="9c7b6ee7-b488-441e-9a1f-53b14febf202" name="processCustomersFlow"/>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="0cb54899-9ceb-4d20-aefe-11409ca15df1" actual="#[payload]" expected='#[[]]' message="Transformed customer data does not match expected results." />
+		</munit:validation>
+	</munit:test>
+	<munit:test name="sync-customers-mocked-source" doc:id="a5f622bd-011e-4d31-add9-c0d77fbd643f" description="Test">
+		<munit:behavior >
+			<munit-tools:mock-when doc:name="Mock Flask Source API" doc:id="fc55de34-7e9c-4056-ba20-ad778e4cc719" processor="http:request">
+				<munit-tools:with-attributes >
+					<munit-tools:with-attribute whereValue="#['Source_API_Config']" attributeName="config-ref" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return >
+					<munit-tools:payload value='#[output application/json&#10;---&#10;[&#10;    {&#10;        id: 101,&#10;        firstName: "Ana",&#10;        lastName: "Lee",&#10;        email: "ana@example.test",&#10;        active: true&#10;    },&#10;    {&#10;        id: 102,&#10;        firstName: "Sam",&#10;        lastName: "Patel",&#10;        email: "sam@example.test",&#10;        active: false&#10;    },&#10;    {&#10;        id: 103,&#10;        firstName: "Jo",&#10;        lastName: "Kim",&#10;        email: "jo@example.test",&#10;        active: true&#10;    }&#10;]]' mediaType="application/json" encoding="UTF-8" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution >
+			<flow-ref doc:name="Flow-ref to syncCustomersFlow" doc:id="f78be005-c242-43c0-9dda-cc159f8a5532" name="syncCustomersFlow"/>
+		</munit:execution>
+		<munit:validation >
+			<munit-tools:assert-equals doc:name="Assert equals" doc:id="b9de9e21-6c35-4ff2-b4d7-6ea385cfcc0c" actual="#[payload]" expected='#[[&#10;    {&#10;        customerId: 101,&#10;        fullName: "Ana Lee",&#10;        email: "ana@example.test"&#10;    },&#10;    {&#10;        customerId: 103,&#10;        fullName: "Jo Kim",&#10;        email: "jo@example.test"&#10;    }&#10;]]' message="Synchronization flow did not correctly transform the mocked source data."/>
+			<munit-tools:verify-call doc:name="Verify Source API Request" doc:id="24865069-4bb8-40fe-a6b5-7fdc6a233be3" processor="http:request" times="1">
+				<munit-tools:with-attributes >
+					<munit-tools:with-attribute whereValue="#['Source_API_Config']" attributeName="config-ref" />
+				</munit-tools:with-attributes>
+			</munit-tools:verify-call>
+		</munit:validation>
+	</munit:test>
+	<munit:test name="sync-customers-source-unavailable" doc:id="17f6331d-8ad0-4957-bf89-4a6760944ed6" description="Test" expectedErrorType="HTTP:CONNECTIVITY">
+		<munit:behavior >
+			<munit-tools:mock-when doc:name="Mock Flask Source API" doc:id="b1b2c513-34fb-4eb9-989a-3f11b8e95498" processor="http:request">
+				<munit-tools:with-attributes >
+					<munit-tools:with-attribute whereValue="#['Source_API_Config']" attributeName="config-ref" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return >
+					<munit-tools:error typeId="HTTP:CONNECTIVITY" />
+				</munit-tools:then-return>
+			
+</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution >
+			<flow-ref doc:name="Flow-ref to syncCustomersFlow" doc:id="18213b3a-af1b-4869-a950-b848ec704342" name="syncCustomersFlow"/>
+		</munit:execution>
+	</munit:test>
+
+</mule>

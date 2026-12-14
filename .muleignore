@@ -1,0 +1,9 @@
+.venv/
+.git/
+.pytest_cache/
+__pycache__/
+external_systems/
+fixtures/
+tests/
+test-results/
+reports/
