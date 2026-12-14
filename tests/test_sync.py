@@ -1,19 +1,35 @@
+
 import json
 from pathlib import Path
 
 import requests
 import pytest
 
-"""Mule - Base URL for the MuleSoft API."""
+
+# Base URL for the MuleSoft API.
 MULE_BASE_URL = "http://localhost:8081"
 
-"""Flask - Base URL for the source API."""
+# Base URL for the Flask source API.
 SOURCE_BASE_URL = "http://127.0.0.1:5000"
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1]
     / "fixtures/customers.json"
 )
+
+# Expected transformed response from MuleSoft.
+EXPECTED_SYNC_RESPONSE = [
+    {
+        "customerId": 101,
+        "fullName": "Ana Lee",
+        "email": "ana@example.test"
+    },
+    {
+        "customerId": 103,
+        "fullName": "Jo Kim",
+        "email": "jo@example.test"
+    }
+]
 
 
 @pytest.fixture
@@ -24,69 +40,78 @@ def customers():
     )
 
 
-def test_source_api_available(customers):
+def test_source_api_available():
     """TC-013: Verify Flask is reachable and returns HTTP 200."""
 
     response = requests.get(
-        f"{SOURCE_BASE_URL}/customers")
+        f"{SOURCE_BASE_URL}/customers",
+        timeout=5
+    )
 
     assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
 
 def test_source_data_integrity(customers):
     """TC-014: Verify Flask returns the complete, unmodified source data."""
 
     response = requests.get(
-        f"{SOURCE_BASE_URL}/customers")
+        f"{SOURCE_BASE_URL}/customers",
+        timeout=5
+    )
 
     assert response.status_code == 200
-
     assert response.json() == customers
 
-def test_sync_happy_path(customers):
+
+def test_sync_happy_path():
     """TC-015: Verify MuleSoft retrieves and transforms the source data correctly."""
 
-    response = requests.get(
-        f"{MULE_BASE_URL}/customers/sync", 
+    response = requests.post(
+        f"{MULE_BASE_URL}/customers/sync",
+        timeout=5
+    )
+
+    assert response.status_code == 200
+    assert response.json() == EXPECTED_SYNC_RESPONSE
+
+
+def test_sync_filtering(customers):
+    """TC-016: Verify inactive customers are excluded."""
+
+    response = requests.post(
+        f"{MULE_BASE_URL}/customers/sync",
         timeout=5
     )
 
     assert response.status_code == 200
 
-    assert response.json() == [
-            {
-                "customerId": 101,
-                "fullName": "Ana Lee",
-                "email": "ana@example.test"
-            },
-            {
-                "customerId": 103,
-                "fullName": "Jo Kim",
-                "email": "jo@example.test"
-            }
-        ]
+    data = response.json()
 
-def test_sync_filtering(customers):
-    """TC-016: Verify inactive customers are excluded."""
+    assert isinstance(data, list)
 
-    response = requests.get(
-        f"{MULE_BASE_URL}/customers/sync")
-
+    # Determine which customers should be returned.
     expected_ids = {
         customer["id"]
         for customer in customers
         if customer["active"] is True
     }
 
-    assert response.status_code == 200
+    # Retrieve the IDs actually returned by MuleSoft.
+    response_ids = {
+        customer["customerId"]
+        for customer in data
+    }
 
-    assert len(response.json()) == len(expected_ids)
-
-    response_ids = {customer["customerId"] for customer in response.json()}
-
+    # Verify the correct customers were returned.
     assert response_ids == expected_ids
 
+    # Verify no duplicate customer IDs were returned.
+    assert len(response_ids) == len(data)
+
+
 def test_sync_data_integrity(customers):
-    """TC-017: 	Reconcile the source records against MuleSoft's output."""
+    """TC-017: Reconcile the source records against MuleSoft's output."""
 
     flask_response = requests.get(
         f"{SOURCE_BASE_URL}/customers",
@@ -98,97 +123,94 @@ def test_sync_data_integrity(customers):
         timeout=5
     )
 
+    # Verify both requests succeeded.
     assert flask_response.status_code == 200
-
     assert mule_response.status_code == 200
 
     data1 = flask_response.json()
     data2 = mule_response.json()
 
-    """Compare the flask and source data for consistency."""
-    assert len(data1) == len(customers)
+    assert isinstance(data1, list)
+    assert isinstance(data2, list)
 
-    expected_ids_from_mule =  {
-        customer["id"] for customer in customers
+    # Verify Flask returned the expected source data.
+    assert data1 == customers
+
+    # Determine the expected active customer IDs
+    # from the actual Flask response.
+    expected_ids_from_mule = {
+        customer["id"]
+        for customer in data1
         if customer["active"] is True
     }
 
-    """Expect the number of active customers in MuleSoft's output to match the expected count."""
-    assert len(expected_ids_from_mule) == len(data2)
-
+    # Retrieve the actual customer IDs from MuleSoft.
     actual_ids = {
         customer["customerId"]
         for customer in data2
     }
 
+    # Verify the correct customers were returned.
+    assert expected_ids_from_mule == actual_ids
 
+    # Verify no duplicate customer IDs were returned.
+    assert len(actual_ids) == len(data2)
+
+    # Create a lookup dictionary from the Flask response.
     original_customers = {
         customer["id"]: customer
-        for customer in customers
+        for customer in data1
     }
 
-    # Verify that the resulting reponse from mule matches the orginal source data for active customers.
-    assert original_customers == actual_ids
-
-     # Verify the data integrity of every returned record.
+    # Verify the data integrity of every returned record.
     for customer in data2:
-        print(f"Mule customer: {customer}")
-
         original = original_customers[customer["customerId"]]
-
-        print(f"Original customer: {original}")
 
         assert customer["fullName"] == (
             original["firstName"] + " " + original["lastName"]
+        ), f"Name mismatch for customer {customer['customerId']}"
+
+        assert customer["email"] == original["email"], (
+            f"Email mismatch for customer {customer['customerId']}"
         )
 
-        assert customer["email"] == original["email"]
 
-
-def test_sync_repeatability(customers):
+def test_sync_repeatability():
     """TC-018: Verify repeated synchronization requests produce consistent results."""
 
     response1 = requests.post(
-           f"{MULE_BASE_URL}/customers/sync",
-           json=customers,
-           timeout=5
-       )
-   
+        f"{MULE_BASE_URL}/customers/sync",
+        timeout=5
+    )
+
     response2 = requests.post(
-           f"{MULE_BASE_URL}/customers/sync",
-           json=customers,
-           timeout=5
-       )
-   
-    # Verify that both requests succeeded.
+        f"{MULE_BASE_URL}/customers/sync",
+        timeout=5
+    )
+
+    # Verify both requests succeeded.
     assert response1.status_code == 200
     assert response2.status_code == 200
-   
-    # Verify that the first response contains the expected data.
-    assert response1.json() == [
-        {
-            "customerId": 101,
-            "fullName": "Ana Lee",
-            "email": "ana@example.test"
-        },
-        {
-            "customerId": 103,
-            "fullName": "Jo Kim",
-            "email": "jo@example.test"
-        }
-    ]
 
-    # Verify that both responses are identical.
-    assert response1.json() == response2.json(), (
+    data1 = response1.json()
+    data2 = response2.json()
+
+    # Verify the first response contains the expected data.
+    assert data1 == EXPECTED_SYNC_RESPONSE
+
+    # Verify both responses are identical.
+    assert data1 == data2, (
         "Identical requests produced different responses"
     )
-    
-def test_source_unavailable(customers):
-    """TC-019: Verify MuleSoft handles an unavailable source system appropriately."""
 
-    response = requests.get(
-        f"{SOURCE_BASE_URL}/customers")
 
-    assert response.status_code == 200
+@pytest.mark.skip(reason="Requires Flask to be stopped manually")
+def test_source_unavailable():
+    """TC-019: Verify handling of an unavailable source system."""
 
-    assert response.json() == customers
+    response = requests.post(
+        f"{MULE_BASE_URL}/customers/sync",
+        timeout=5
+    )
+
+    assert response.status_code == 503
