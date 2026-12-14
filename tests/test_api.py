@@ -7,6 +7,7 @@ import pytest
 
 
 BASE_URL = "http://localhost:8081"
+FLASK_URL = "http://127.0.0.1:5000"
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1]
@@ -322,3 +323,4 @@ def test_repeatability(customers):
     assert response1.json() == response2.json(), (
         "Identical requests produced different responses"
     )
+

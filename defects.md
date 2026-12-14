@@ -402,3 +402,31 @@ test_invalid_payload_structure
 
 Retest result:
 Pending.
+
+## DEF-007 - Source System Unavailability Handling
+
+Status: Open
+Severity: Medium
+Test Case: TC-019
+
+Description:
+The integration does not appropriately handle
+an unavailable upstream source system.
+
+Expected:
+HTTP 503 - Service Unavailable.
+
+Actual:
+[Record observed behavior]
+
+Root cause:
+Pending investigation.
+
+Resolution:
+Pending.
+
+Regression test:
+Pending implementation.
+
+Retest result:
+Pending.
