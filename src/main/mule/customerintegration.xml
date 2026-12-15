@@ -12,7 +12,12 @@ http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/
 		<http:request-connection host="127.0.0.1" port="5000" />
 	</http:request-config>
 	<flow name="processCustomersFlow" doc:id="16dba6c9-4165-4401-b37f-6a770d2a1631" >
-		<http:listener doc:name="Listener" doc:id="6171d582-8da6-43c9-97ff-ac7a82d2505f" path="/customers" config-ref="HTTP_Listener_config" allowedMethods="POST"/>
+		<http:listener doc:name="Listener" doc:id="6171d582-8da6-43c9-97ff-ac7a82d2505f" path="/customers" config-ref="HTTP_Listener_config" allowedMethods="POST">
+			<http:error-response statusCode="#[vars.httpStatus default 500]" >
+				<http:body><![CDATA[#[payload]]]></http:body>
+			</http:error-response>
+		</http:listener>
+		<flow-ref doc:name="validateCustomersSubflow" doc:id="8b451d22-8af8-4d90-9ad0-206386a715bd" name="validateCustomersSubflow"/>
 		<ee:transform doc:name="Transform Message" doc:id="f9d328e2-dda2-4e27-9da4-bdb0db3413bf" >
 			<ee:message >
 				<ee:set-payload ><![CDATA[%dw 2.0
@@ -28,7 +33,67 @@ payload
 			</ee:message>
 		</ee:transform>
 		<logger level="INFO" doc:name="Logger" doc:id="1693a2d5-b2a6-4221-83dd-c36905930855" />
+		<error-handler >
+			<on-error-propagate enableNotifications="true" logException="true" doc:name="Handle Invalid Customers" doc:id="ab355b6a-a120-4e14-926b-55a44752beca" type="APP:INVALID_CUSTOMERS">
+				<set-variable value="#[400]" doc:name="Set HTTP Status" doc:id="02232032-ad7f-4cda-952c-670e9758d566" variableName="httpStatus"/>
+				<set-variable value="#[error.description]" doc:name="Set Error Description" doc:id="d6bcbcc2-2ee2-4302-bb1d-0eacb6a24f2a" variableName="errorDescription"/>
+				<ee:transform doc:name="Transform Message" doc:id="b37cb431-6614-429a-bb0c-ed6ddd838336" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    error: "INVALID_CUSTOMERS",
+    message: vars.errorDescription
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</on-error-propagate>
+		</error-handler>
 	</flow>
+	<sub-flow name="validateCustomersSubflow" doc:id="c438c2a8-0276-497a-b52f-621705c4c374" >
+		<try doc:name="Try" doc:id="2c2b5918-a178-4607-b8b2-b74bbbf2d0d4" >
+			<ee:transform doc:name="Parse Customer JSON" doc:id="2acdc03e-c121-4329-8737-239dfe61453a" >
+				<ee:message >
+					<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+read(payload.^raw, "application/json")]]></ee:set-payload>
+				</ee:message>
+			</ee:transform>
+			<error-handler >
+				<on-error-continue enableNotifications="true" logException="true" doc:name="Handle JSON Parsing Failure" doc:id="0f0fba4b-20aa-49d5-aa7f-ecb72079a0b4" type="MULE:EXPRESSION">
+					<set-variable value="#[true]" doc:name="Set JSON Parsing Failed" doc:id="4d131f43-f9b2-4eba-bcfd-7bd2c8e452a6" variableName="jsonParsingFailed"/>
+				</on-error-continue>
+			</error-handler>
+		</try>
+		<choice doc:name="Choice" doc:id="85f8717c-f2c2-4dbf-b3ed-8979991cc67c" >
+			<when expression="#[vars.jsonParsingFailed default false]">
+			    <raise-error
+			        doc:name="Raise Malformed JSON Error"
+			        type="APP:INVALID_CUSTOMERS"
+			        description="The request body contains malformed JSON."/>
+			</when>
+			<when expression="#[not (payload is Array)]">
+				<raise-error doc:name="Raise Invalid Payload Error" doc:id="0b27e083-9730-45a5-b048-b5b6de5788fc" type="APP:INVALID_CUSTOMERS" description="Expected a JSON array of customers."/>
+			</when>
+			<when expression="#[sizeOf(payload filter ((customer) -&gt;&#10;    if (customer is Object)&#10;        if (customer.id is Number)&#10;            not (&#10;                mod(customer.id, 1) == 0&#10;                and (customer.firstName is String)&#10;                and (customer.lastName is String)&#10;                and (customer.email is String)&#10;                and (customer.active is Boolean)&#10;            )&#10;        else true&#10;    else true&#10;)) &gt; 0]">
+			    <raise-error
+			        doc:name="Raise Invalid Customer Schema"
+			        type="APP:INVALID_CUSTOMERS"
+			        description="One or more customers contain missing or invalid fields."/>
+			</when>
+			<when expression="#[sizeOf(payload) != sizeOf(payload distinctBy ((customer) -&gt; customer.id))]">
+			    <raise-error
+			        doc:name="Raise Duplicate Customer IDs"
+			        type="APP:INVALID_CUSTOMERS"
+			        description="Customer IDs must be unique."/>
+			</when>
+			<otherwise >
+				<logger level="INFO" doc:name="Logger" doc:id="b7f42852-33af-4354-ac5f-afc92580ead0" message="Customer schema validation successful."/>
+			</otherwise>
+		</choice>
+	</sub-flow>
 	<flow name="syncCustomersFlow" doc:id="93bcee06-c959-4f60-94f2-af64b9f1cbf7" >
 		<http:listener doc:name="Listener" doc:id="25da9fd5-280c-4c31-b165-8d860c1cc63b" config-ref="HTTP_Listener_config" path="/customers/sync" allowedMethods="POST"/>
 		<http:request method="GET" doc:name="Request" doc:id="d4b3b370-a6e6-43e9-b220-148ccd82fbd4" config-ref="Source_API_Config" path="/customers"/>
